@@ -2,12 +2,148 @@ program gedcomlint;
 {$mode objfpc}{$H+}
 uses SysUtils, Classes;
 
+const
+  UTF8BOM = #$EF#$BB#$BF;
+
+type
+  TLine = record
+    Level: Integer;
+    Xref, Tag, Value, Raw: string;
+    LineNo: Integer;
+  end;
+  TIssue = record
+    Sev, Code, Detail, RecId: string;
+    LineNo: Integer;
+  end;
+
 var
   InPath, CsvPath, CleanPath, A: string;
-  I: Integer;
-  SL: TStringList;
+  Lines: array of TLine;
+  Issues: array of TIssue;
+  WorkList: TStringList;
+  IssueCount: Integer;
+  I, ErrCount, WarnCount: Integer;
+
+procedure AddIssue(const Sev, Code, Detail, RecId: string; LineNo: Integer);
+begin
+  if IssueCount >= Length(Issues) then
+    SetLength(Issues, IssueCount + 32 + IssueCount div 2);
+  Issues[IssueCount].Sev := Sev;
+  Issues[IssueCount].Code := Code;
+  Issues[IssueCount].Detail := Detail;
+  Issues[IssueCount].RecId := RecId;
+  Issues[IssueCount].LineNo := LineNo;
+  Inc(IssueCount);
+end;
+
+function NextToken(var S: string): string;
+var P: Integer;
+begin
+  S := TrimLeft(S);
+  P := Pos(' ', S);
+  if P = 0 then
+  begin
+    Result := S;
+    S := '';
+  end
+  else
+  begin
+    Result := Copy(S, 1, P - 1);
+    S := TrimLeft(Copy(S, P + 1, MaxInt));
+  end;
+end;
+
+function LooksLikeXref(const S: string): Boolean;
+begin
+  Result := (Length(S) >= 3) and (S[1] = '@') and (S[Length(S)] = '@') and
+    (Pos('@', Copy(S, 2, Length(S) - 2)) = 0);
+end;
+
+function ValidTag(const T: string): Boolean;
+var K: Integer;
+begin
+  Result := False;
+  if T = '' then Exit;
+  if not (T[1] in ['A'..'Z', '_']) then Exit;
+  for K := 2 to Length(T) do
+    if not (T[K] in ['A'..'Z', '0'..'9', '_']) then Exit;
+  Result := True;
+end;
+
+procedure ParseLine(const Raw: string; LineNo: Integer; var L: TLine);
+var S, T1, T2: string;
+begin
+  L.Level := -1;
+  L.Xref := '';
+  L.Tag := '';
+  L.Value := '';
+  L.Raw := Raw;
+  L.LineNo := LineNo;
+  S := TrimLeft(Raw);
+  if S = '' then Exit;
+  T1 := NextToken(S);
+  if not TryStrToInt(T1, L.Level) or (L.Level < 0) then
+  begin
+    L.Level := -1;
+    Exit;
+  end;
+  T2 := NextToken(S);
+  if (Length(T2) >= 2) and (T2[1] = '@') and (T2[Length(T2)] = '@') then
+  begin
+    L.Xref := T2;
+    L.Tag := NextToken(S);
+  end
+  else
+  begin
+    L.Xref := '';
+    L.Tag := T2;
+  end;
+  L.Value := TrimRight(S);
+end;
+
+procedure TokenizeLines(SL: TStringList);
+var
+  K, PrevLevel: Integer;
+  Raw: string;
+  L: TLine;
+  HavePrev: Boolean;
+begin
+  SetLength(Lines, 0);
+  PrevLevel := -1;
+  HavePrev := False;
+  for K := 0 to SL.Count - 1 do
+  begin
+    Raw := SL[K];
+    if K = 0 then
+      if Copy(Raw, 1, 3) = UTF8BOM then Delete(Raw, 1, 3);
+    if Trim(Raw) = '' then Continue;
+    ParseLine(Raw, K + 1, L);
+    if L.Level < 0 then
+      AddIssue('ERROR', 'BAD_LINE', 'cannot parse level or tag', '', L.LineNo)
+    else
+    begin
+      if (not HavePrev) and (L.Level <> 0) then
+        AddIssue('ERROR', 'LEVEL_START', 'first GEDCOM line must be level 0', '', L.LineNo)
+      else if HavePrev and (L.Level > PrevLevel + 1) then
+        AddIssue('ERROR', 'LEVEL_JUMP', 'level jumps by more than one from ' + IntToStr(PrevLevel), '', L.LineNo);
+      PrevLevel := L.Level;
+      HavePrev := True;
+      if L.Tag = '' then
+        AddIssue('ERROR', 'BAD_LINE', 'missing tag', L.Xref, L.LineNo)
+      else if not ValidTag(L.Tag) then
+        AddIssue('ERROR', 'BAD_TAG', 'invalid tag ' + L.Tag, L.Xref, L.LineNo);
+      if (L.Xref <> '') and not LooksLikeXref(L.Xref) then
+        AddIssue('ERROR', 'BAD_XREF', 'invalid record id ' + L.Xref, '', L.LineNo);
+    end;
+    SetLength(Lines, Length(Lines) + 1);
+    Lines[High(Lines)] := L;
+  end;
+end;
 
 begin
+  IssueCount := 0;
+  ErrCount := 0;
+  WarnCount := 0;
   CsvPath := '';
   CleanPath := '';
   if ParamCount < 1 then
@@ -23,28 +159,16 @@ begin
     if A = '--csv' then
     begin
       Inc(I);
-      if I > ParamCount then
-      begin
-        Writeln(StdErr, 'error: --csv needs a path');
-        Halt(2);
-      end;
+      if I > ParamCount then begin Writeln(StdErr, 'error: --csv needs a path'); Halt(2); end;
       CsvPath := ParamStr(I);
     end
     else if A = '--clean' then
     begin
       Inc(I);
-      if I > ParamCount then
-      begin
-        Writeln(StdErr, 'error: --clean needs a path');
-        Halt(2);
-      end;
+      if I > ParamCount then begin Writeln(StdErr, 'error: --clean needs a path'); Halt(2); end;
       CleanPath := ParamStr(I);
     end
-    else
-    begin
-      Writeln(StdErr, 'error: unknown argument ', A);
-      Halt(2);
-    end;
+    else begin Writeln(StdErr, 'error: unknown argument ', A); Halt(2); end;
     Inc(I);
   end;
   if not FileExists(InPath) then
@@ -52,13 +176,19 @@ begin
     Writeln(StdErr, 'error: file not found: ', InPath);
     Halt(2);
   end;
-  SL := TStringList.Create;
+  WorkList := TStringList.Create;
   try
-    SL.LoadFromFile(InPath);
-    Writeln('gedcomlint 0.1 lines=', SL.Count);
-    if CsvPath <> '' then Writeln('csv=', CsvPath);
-    if CleanPath <> '' then Writeln('clean=', CleanPath);
+    WorkList.LoadFromFile(InPath);
+    TokenizeLines(WorkList);
   finally
-    SL.Free;
+    WorkList.Free;
   end;
+  for I := 0 to IssueCount - 1 do
+  begin
+    if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
+    Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
+      Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
+  end;
+  Writeln(Format('gedcomlint 0.2 lines=%d errors=%d warnings=%d', [Length(Lines), ErrCount, WarnCount]));
+  if ErrCount > 0 then Halt(1) else Halt(0);
 end.
