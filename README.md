@@ -1,0 +1,15 @@
+# GEDCOM Integrity Linter
+
+> Genealogists inherit GEDCOM 5.5.1 files from desktop apps and discover broken family links, impossible parent ages, or malformed dates only after import. This Free Pascal CLI tokenizes GEDCOM lines, validates cross-references and reciprocal family links, checks lifecycle chronology with date ranges, and writes a CSV issue register plus a BOM-free, whitespace-trimmed clean copy.
+
+**Stack:** Pascal
+
+**Status:** v0.3.0 development checkpoint (2021-07-16)
+
+## Recent checkpoints
+- v0.1.0 (2019-12-27): bootstrap gedcomlint input and output path argument parser
+- v0.2.0 (2021-07-11): tokenize GEDCOM lines and report syntax, level, tag, and id errors
+- v0.3.0 (2021-07-16): review add valid and error-rich GEDCOM fixtures for genealogy checks implementation notes in DEVLOG
+
+## Next milestone
+- v0.5.0: add valid and error-rich GEDCOM fixtures for genealogy checks
