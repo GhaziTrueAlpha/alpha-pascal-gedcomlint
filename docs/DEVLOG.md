@@ -6,3 +6,6 @@
 ## v0.4.0 — 2021-07-24
 - clarify add valid and error-rich GEDCOM fixtures for genealogy checks implementation notes in DEVLOG
 
+## v0.6.0 — 2022-03-05
+- document register top-level GEDCOM records and flag duplicate or missing ids implementation notes in DEVLOG
+
