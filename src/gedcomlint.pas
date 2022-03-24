@@ -11,6 +11,10 @@ type
     Xref, Tag, Value, Raw: string;
     LineNo: Integer;
   end;
+  TRecInfo = record
+    Xref, RecType: string;
+    RecordLine: Integer;
+  end;
   TIssue = record
     Sev, Code, Detail, RecId: string;
     LineNo: Integer;
@@ -19,10 +23,10 @@ type
 var
   InPath, CsvPath, CleanPath, A: string;
   Lines: array of TLine;
+  Recs: array of TRecInfo;
   Issues: array of TIssue;
   WorkList: TStringList;
-  IssueCount: Integer;
-  I, ErrCount, WarnCount: Integer;
+  IssueCount, ErrCount, WarnCount, I: Integer;
 
 procedure AddIssue(const Sev, Code, Detail, RecId: string; LineNo: Integer);
 begin
@@ -34,6 +38,14 @@ begin
   Issues[IssueCount].RecId := RecId;
   Issues[IssueCount].LineNo := LineNo;
   Inc(IssueCount);
+end;
+
+function FindRec(const Xref: string): Integer;
+var K: Integer;
+begin
+  Result := -1;
+  for K := 0 to High(Recs) do
+    if Recs[K].Xref = Xref then begin Result := K; Exit; end;
 end;
 
 function NextToken(var S: string): string;
@@ -140,6 +152,36 @@ begin
   end;
 end;
 
+procedure BuildRecords;
+var
+  K, N: Integer;
+begin
+  SetLength(Recs, 0);
+  for K := 0 to High(Lines) do
+    if (Lines[K].Level = 0) and (Lines[K].Tag <> '') and ValidTag(Lines[K].Tag) then
+    begin
+      if Lines[K].Xref <> '' then
+      begin
+        if not LooksLikeXref(Lines[K].Xref) then Continue;
+        if FindRec(Lines[K].Xref) >= 0 then
+          AddIssue('ERROR', 'DUP_XREF', 'duplicate record id ' + Lines[K].Xref,
+            Lines[K].Xref, Lines[K].LineNo)
+        else
+        begin
+          N := Length(Recs);
+          SetLength(Recs, N + 1);
+          Recs[N] := Default(TRecInfo);
+          Recs[N].Xref := Lines[K].Xref;
+          Recs[N].RecType := Lines[K].Tag;
+          Recs[N].RecordLine := K;
+        end;
+      end
+      else if (Lines[K].Tag <> 'HEAD') and (Lines[K].Tag <> 'TRLR') then
+        AddIssue('ERROR', 'MISSING_XREF', 'top-level ' + Lines[K].Tag + ' record has no id',
+          '', Lines[K].LineNo);
+    end;
+end;
+
 begin
   IssueCount := 0;
   ErrCount := 0;
@@ -183,12 +225,14 @@ begin
   finally
     WorkList.Free;
   end;
+  BuildRecords;
   for I := 0 to IssueCount - 1 do
   begin
     if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
     Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
       Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
   end;
-  Writeln(Format('gedcomlint 0.2 lines=%d errors=%d warnings=%d', [Length(Lines), ErrCount, WarnCount]));
+  Writeln(Format('gedcomlint 0.4 lines=%d records=%d errors=%d warnings=%d',
+    [Length(Lines), Length(Recs), ErrCount, WarnCount]));
   if ErrCount > 0 then Halt(1) else Halt(0);
 end.
