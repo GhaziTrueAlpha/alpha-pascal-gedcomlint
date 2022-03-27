@@ -9,3 +9,6 @@
 ## v0.6.0 — 2022-03-05
 - document register top-level GEDCOM records and flag duplicate or missing ids implementation notes in DEVLOG
 
+## v0.8.0 — 2022-03-27
+- clarify validate family links, reciprocal back-references, and spouse cardinality implementation notes in...
+
