@@ -12,3 +12,6 @@
 ## v0.8.0 — 2022-03-27
 - clarify validate family links, reciprocal back-references, and spouse cardinality implementation notes in...
 
+## v0.9.0 — 2022-04-05
+- refine validate family links, reciprocal back-references, and spouse cardinality implementation notes in...
+
