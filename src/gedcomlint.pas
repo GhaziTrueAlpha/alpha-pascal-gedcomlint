@@ -71,6 +71,16 @@ begin
     (Pos('@', Copy(S, 2, Length(S) - 2)) = 0);
 end;
 
+function FirstRef(const V: string): string;
+var S: string;
+  P: Integer;
+begin
+  S := Trim(V);
+  P := Pos(' ', S);
+  if P > 0 then S := Copy(S, 1, P - 1);
+  Result := S;
+end;
+
 function ValidTag(const T: string): Boolean;
 var K: Integer;
 begin
@@ -152,6 +162,40 @@ begin
   end;
 end;
 
+function RecLastLine(R: Integer): Integer;
+var K: Integer;
+begin
+  Result := High(Lines);
+  for K := Recs[R].RecordLine + 1 to High(Lines) do
+    if Lines[K].Level = 0 then
+    begin
+      Result := K - 1;
+      Exit;
+    end;
+end;
+
+function FamilyHasRef(FamIdx: Integer; const Tag1, Tag2, RefXref: string): Boolean;
+var K, Last: Integer;
+begin
+  Result := False;
+  if FamIdx < 0 then Exit;
+  Last := RecLastLine(FamIdx);
+  for K := Recs[FamIdx].RecordLine + 1 to Last do
+    if (Lines[K].Level = 1) and ((Lines[K].Tag = Tag1) or ((Tag2 <> '') and (Lines[K].Tag = Tag2))) then
+      if FirstRef(Lines[K].Value) = RefXref then begin Result := True; Exit; end;
+end;
+
+function IndiHasFamilyEdge(IndiIdx: Integer; const Tag, FamXref: string): Boolean;
+var K, Last: Integer;
+begin
+  Result := False;
+  if IndiIdx < 0 then Exit;
+  Last := RecLastLine(IndiIdx);
+  for K := Recs[IndiIdx].RecordLine + 1 to Last do
+    if (Lines[K].Level = 1) and (Lines[K].Tag = Tag) and (FirstRef(Lines[K].Value) = FamXref) then
+      begin Result := True; Exit; end;
+end;
+
 procedure BuildRecords;
 var
   K, N: Integer;
@@ -180,6 +224,80 @@ begin
         AddIssue('ERROR', 'MISSING_XREF', 'top-level ' + Lines[K].Tag + ' record has no id',
           '', Lines[K].LineNo);
     end;
+end;
+
+procedure CheckLinks;
+var
+  R, K, Last, T, HusbCount, WifeCount: Integer;
+  Tag, Ref, FamRef: string;
+  HasRef: Boolean;
+begin
+  for R := 0 to High(Recs) do
+  begin
+    if Recs[R].RecType = 'INDI' then
+    begin
+      Last := RecLastLine(R);
+      for K := Recs[R].RecordLine + 1 to Last do
+        if (Lines[K].Level = 1) and ((Lines[K].Tag = 'FAMC') or (Lines[K].Tag = 'FAMS')) then
+        begin
+          Tag := Lines[K].Tag;
+          Ref := FirstRef(Lines[K].Value);
+          if not LooksLikeXref(Ref) then
+            AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed family reference', Recs[R].Xref, Lines[K].LineNo)
+          else
+          begin
+            T := FindRec(Ref);
+            if T < 0 then
+              AddIssue('ERROR', 'ORPHAN_LINK', Tag + ' references missing ' + Ref, Recs[R].Xref, Lines[K].LineNo)
+            else if Recs[T].RecType <> 'FAM' then
+              AddIssue('ERROR', 'WRONG_TYPE', Tag + ' must reference FAM not ' + Recs[T].RecType, Recs[R].Xref, Lines[K].LineNo)
+            else
+            begin
+              if Tag = 'FAMC' then HasRef := FamilyHasRef(T, 'CHIL', '', Recs[R].Xref)
+              else HasRef := FamilyHasRef(T, 'HUSB', 'WIFE', Recs[R].Xref);
+              if not HasRef then
+                AddIssue('ERROR', 'ASYMMETRIC_LINK', Tag + ' ' + Ref + ' is not reciprocated by family', Recs[R].Xref, Lines[K].LineNo);
+            end;
+          end;
+        end;
+    end
+    else if Recs[R].RecType = 'FAM' then
+    begin
+      Last := RecLastLine(R);
+      HusbCount := 0;
+      WifeCount := 0;
+      for K := Recs[R].RecordLine + 1 to Last do
+        if (Lines[K].Level = 1) and ((Lines[K].Tag = 'HUSB') or (Lines[K].Tag = 'WIFE') or (Lines[K].Tag = 'CHIL')) then
+        begin
+          Tag := Lines[K].Tag;
+          Ref := FirstRef(Lines[K].Value);
+          if Tag = 'HUSB' then Inc(HusbCount);
+          if Tag = 'WIFE' then Inc(WifeCount);
+          if not LooksLikeXref(Ref) then
+            AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed individual reference', Recs[R].Xref, Lines[K].LineNo)
+          else
+          begin
+            T := FindRec(Ref);
+            if T < 0 then
+              AddIssue('ERROR', 'ORPHAN_LINK', Tag + ' references missing ' + Ref, Recs[R].Xref, Lines[K].LineNo)
+            else if Recs[T].RecType <> 'INDI' then
+              AddIssue('ERROR', 'WRONG_TYPE', Tag + ' must reference INDI not ' + Recs[T].RecType, Recs[R].Xref, Lines[K].LineNo)
+            else
+            begin
+              FamRef := Recs[R].Xref;
+              if Tag = 'CHIL' then HasRef := IndiHasFamilyEdge(T, 'FAMC', FamRef)
+              else HasRef := IndiHasFamilyEdge(T, 'FAMS', FamRef);
+              if not HasRef then
+                AddIssue('ERROR', 'ASYMMETRIC_LINK', Tag + ' ' + Ref + ' lacks back-reference to ' + FamRef, Recs[R].Xref, Lines[K].LineNo);
+            end;
+          end;
+        end;
+      if (HusbCount = 0) and (WifeCount = 0) then
+        AddIssue('WARNING', 'FAM_NO_SPOUSE', 'family has no HUSB or WIFE', Recs[R].Xref, Recs[R].RecordLine + 1);
+      if (HusbCount > 1) or (WifeCount > 1) then
+        AddIssue('ERROR', 'FAM_MULTI_SPOUSE', 'family lists more than one HUSB or WIFE', Recs[R].Xref, Recs[R].RecordLine + 1);
+    end;
+  end;
 end;
 
 begin
@@ -226,13 +344,14 @@ begin
     WorkList.Free;
   end;
   BuildRecords;
+  CheckLinks;
   for I := 0 to IssueCount - 1 do
   begin
     if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
     Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
       Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
   end;
-  Writeln(Format('gedcomlint 0.4 lines=%d records=%d errors=%d warnings=%d',
+  Writeln(Format('gedcomlint 0.5 lines=%d records=%d errors=%d warnings=%d',
     [Length(Lines), Length(Recs), ErrCount, WarnCount]));
   if ErrCount > 0 then Halt(1) else Halt(0);
 end.
