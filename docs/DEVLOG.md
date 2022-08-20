@@ -15,3 +15,6 @@
 ## v0.9.0 — 2022-04-05
 - refine validate family links, reciprocal back-references, and spouse cardinality implementation notes in...
 
+## v0.11.0 — 2022-08-20
+- record parse GEDCOM date ranges and extract birth, death, and marriage events implementation notes in DEVLOG
+
