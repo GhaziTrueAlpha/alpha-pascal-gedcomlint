@@ -14,6 +14,8 @@ type
   TRecInfo = record
     Xref, RecType: string;
     RecordLine: Integer;
+    HasBirth, HasDeath, HasMarr: Boolean;
+    BirthLo, BirthHi, DeathLo, DeathHi, MarrLo, MarrHi: Integer;
   end;
   TIssue = record
     Sev, Code, Detail, RecId: string;
@@ -196,6 +198,106 @@ begin
       begin Result := True; Exit; end;
 end;
 
+function ExtractYear(const S: string): Integer;
+var
+  K, J, N: Integer;
+  Digits: string;
+begin
+  Result := 0;
+  K := 1;
+  while K <= Length(S) do
+  begin
+    if S[K] in ['0'..'9'] then
+    begin
+      J := K;
+      Digits := '';
+      while (J <= Length(S)) and (S[J] in ['0'..'9']) do
+      begin
+        Digits := Digits + S[J];
+        Inc(J);
+      end;
+      if Length(Digits) = 4 then
+      begin
+        N := StrToIntDef(Digits, 0);
+        if (N >= 1000) and (N <= 2999) then
+        begin
+          Result := N;
+          Exit;
+        end;
+      end;
+      K := J;
+    end
+    else Inc(K);
+  end;
+end;
+
+function ParseDateRange(const S: string; out Lo, Hi: Integer): Boolean;
+var
+  U: string;
+  P, Y, Tmp: Integer;
+begin
+  Result := False;
+  Lo := 0;
+  Hi := 0;
+  U := UpperCase(Trim(S));
+  if U = '' then Exit;
+  if Copy(U, 1, 4) = 'BET ' then
+  begin
+    P := Pos(' AND ', U);
+    if P = 0 then Exit;
+    Y := ExtractYear(Copy(U, 5, P - 5));
+    if Y = 0 then Exit;
+    Lo := Y;
+    Y := ExtractYear(Copy(U, P + 5, MaxInt));
+    if Y = 0 then Exit;
+    Hi := Y;
+    if Lo > Hi then
+    begin
+      Tmp := Lo;
+      Lo := Hi;
+      Hi := Tmp;
+    end;
+    Result := True;
+    Exit;
+  end;
+  if Copy(U, 1, 4) = 'BEF ' then
+  begin
+    Y := ExtractYear(Copy(U, 5, MaxInt));
+    if Y = 0 then Exit;
+    Lo := 0;
+    Hi := Y;
+    Result := True;
+    Exit;
+  end;
+  if Copy(U, 1, 4) = 'AFT ' then
+  begin
+    Y := ExtractYear(Copy(U, 5, MaxInt));
+    if Y = 0 then Exit;
+    Lo := Y;
+    Hi := 9999;
+    Result := True;
+    Exit;
+  end;
+  if Copy(U, 1, 4) = 'ABT ' then
+  begin
+    Y := ExtractYear(Copy(U, 5, MaxInt));
+    if Y = 0 then Exit;
+    Lo := Y - 1;
+    if Lo < 0 then Lo := 0;
+    Hi := Y + 1;
+    if Hi > 2999 then Hi := 2999;
+    Result := True;
+    Exit;
+  end;
+  Y := ExtractYear(U);
+  if Y > 0 then
+  begin
+    Lo := Y;
+    Hi := Y;
+    Result := True;
+  end;
+end;
+
 procedure BuildRecords;
 var
   K, N: Integer;
@@ -300,6 +402,54 @@ begin
   end;
 end;
 
+procedure ExtractDates;
+var
+  R, K, Last, Lo, Hi: Integer;
+  Ev: string;
+begin
+  for R := 0 to High(Recs) do
+  begin
+    Ev := '';
+    Last := RecLastLine(R);
+    for K := Recs[R].RecordLine + 1 to Last do
+    begin
+      if Lines[K].Level = 1 then
+      begin
+        if (Lines[K].Tag = 'BIRT') or (Lines[K].Tag = 'DEAT') or (Lines[K].Tag = 'MARR') then
+          Ev := Lines[K].Tag
+        else Ev := '';
+      end
+      else if (Lines[K].Level = 2) and (Lines[K].Tag = 'DATE') and (Ev <> '') then
+      begin
+        if ParseDateRange(Lines[K].Value, Lo, Hi) then
+        begin
+          if (Recs[R].RecType = 'INDI') and (Ev = 'BIRT') and (not Recs[R].HasBirth) then
+          begin
+            Recs[R].HasBirth := True;
+            Recs[R].BirthLo := Lo;
+            Recs[R].BirthHi := Hi;
+          end
+          else if (Recs[R].RecType = 'INDI') and (Ev = 'DEAT') and (not Recs[R].HasDeath) then
+          begin
+            Recs[R].HasDeath := True;
+            Recs[R].DeathLo := Lo;
+            Recs[R].DeathHi := Hi;
+          end
+          else if (Recs[R].RecType = 'FAM') and (Ev = 'MARR') and (not Recs[R].HasMarr) then
+          begin
+            Recs[R].HasMarr := True;
+            Recs[R].MarrLo := Lo;
+            Recs[R].MarrHi := Hi;
+          end;
+        end
+        else
+          AddIssue('WARNING', 'BAD_DATE', 'unrecognized DATE value in ' + Ev + ': ' + Lines[K].Value,
+            Recs[R].Xref, Lines[K].LineNo);
+      end;
+    end;
+  end;
+end;
+
 begin
   IssueCount := 0;
   ErrCount := 0;
@@ -345,13 +495,14 @@ begin
   end;
   BuildRecords;
   CheckLinks;
+  ExtractDates;
   for I := 0 to IssueCount - 1 do
   begin
     if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
     Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
       Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
   end;
-  Writeln(Format('gedcomlint 0.5 lines=%d records=%d errors=%d warnings=%d',
+  Writeln(Format('gedcomlint 0.6 lines=%d records=%d errors=%d warnings=%d',
     [Length(Lines), Length(Recs), ErrCount, WarnCount]));
   if ErrCount > 0 then Halt(1) else Halt(0);
 end.
