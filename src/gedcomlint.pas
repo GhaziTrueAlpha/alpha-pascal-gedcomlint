@@ -198,6 +198,31 @@ begin
       begin Result := True; Exit; end;
 end;
 
+function FamilyMemberIdx(FamIdx: Integer; const Tag: string): Integer;
+var
+  K, Last: Integer;
+  Ref: string;
+begin
+  Result := -1;
+  if FamIdx < 0 then Exit;
+  Last := RecLastLine(FamIdx);
+  for K := Recs[FamIdx].RecordLine + 1 to Last do
+    if (Lines[K].Level = 1) and (Lines[K].Tag = Tag) then
+    begin
+      Ref := FirstRef(Lines[K].Value);
+      if LooksLikeXref(Ref) then
+      begin
+        Result := FindRec(Ref);
+        if Result >= 0 then
+        begin
+          if Recs[Result].RecType <> 'INDI' then Result := -1;
+          Exit;
+        end;
+        Result := -1;
+      end;
+    end;
+end;
+
 function ExtractYear(const S: string): Integer;
 var
   K, J, N: Integer;
@@ -450,6 +475,58 @@ begin
   end;
 end;
 
+procedure CheckChronology;
+var
+  R, K, Last, Ch, Mo, Fa: Integer;
+  Ref: string;
+begin
+  for R := 0 to High(Recs) do
+  begin
+    if (Recs[R].RecType = 'INDI') and Recs[R].HasBirth and Recs[R].HasDeath then
+      if Recs[R].DeathHi < Recs[R].BirthLo then
+        AddIssue('ERROR', 'DEATH_BEFORE_BIRTH', 'death ' + IntToStr(Recs[R].DeathHi) +
+          ' precedes birth ' + IntToStr(Recs[R].BirthLo), Recs[R].Xref, Recs[R].RecordLine + 1);
+    if Recs[R].RecType = 'FAM' then
+    begin
+      Mo := FamilyMemberIdx(R, 'WIFE');
+      Fa := FamilyMemberIdx(R, 'HUSB');
+      if Recs[R].HasMarr then
+      begin
+        if (Fa >= 0) and Recs[Fa].HasBirth and (Recs[R].MarrHi < Recs[Fa].BirthLo) then
+          AddIssue('ERROR', 'MARRIAGE_BEFORE_BIRTH', 'marriage precedes husband birth', Recs[R].Xref, Recs[R].RecordLine + 1);
+        if (Mo >= 0) and Recs[Mo].HasBirth and (Recs[R].MarrHi < Recs[Mo].BirthLo) then
+          AddIssue('ERROR', 'MARRIAGE_BEFORE_BIRTH', 'marriage precedes wife birth', Recs[R].Xref, Recs[R].RecordLine + 1);
+      end;
+      Last := RecLastLine(R);
+      for K := Recs[R].RecordLine + 1 to Last do
+        if (Lines[K].Level = 1) and (Lines[K].Tag = 'CHIL') then
+        begin
+          Ref := FirstRef(Lines[K].Value);
+          Ch := FindRec(Ref);
+          if (Ch >= 0) and (Recs[Ch].RecType = 'INDI') and Recs[Ch].HasBirth and (Recs[Ch].BirthLo > 0) then
+          begin
+            if (Fa >= 0) and Recs[Fa].HasBirth then
+            begin
+              if Recs[Fa].HasDeath and (Recs[Ch].BirthLo > Recs[Fa].DeathHi) then
+                AddIssue('ERROR', 'CHILD_AFTER_DEATH', 'child birth after father death', Recs[Ch].Xref, Lines[K].LineNo);
+              if (Recs[Fa].BirthLo > 0) and (Recs[Fa].BirthHi < 3000) and
+                 (Recs[Ch].BirthLo - Recs[Fa].BirthHi < 13) then
+                AddIssue('ERROR', 'PARENT_TOO_YOUNG', 'father too young for child birth', Recs[Ch].Xref, Lines[K].LineNo);
+            end;
+            if (Mo >= 0) and Recs[Mo].HasBirth then
+            begin
+              if Recs[Mo].HasDeath and (Recs[Ch].BirthLo > Recs[Mo].DeathHi) then
+                AddIssue('ERROR', 'CHILD_AFTER_DEATH', 'child birth after mother death', Recs[Ch].Xref, Lines[K].LineNo);
+              if (Recs[Mo].BirthLo > 0) and (Recs[Mo].BirthHi < 3000) and
+                 (Recs[Ch].BirthLo - Recs[Mo].BirthHi < 12) then
+                AddIssue('ERROR', 'PARENT_TOO_YOUNG', 'mother too young for child birth', Recs[Ch].Xref, Lines[K].LineNo);
+            end;
+          end;
+        end;
+    end;
+  end;
+end;
+
 begin
   IssueCount := 0;
   ErrCount := 0;
@@ -496,13 +573,14 @@ begin
   BuildRecords;
   CheckLinks;
   ExtractDates;
+  CheckChronology;
   for I := 0 to IssueCount - 1 do
   begin
     if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
     Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
       Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
   end;
-  Writeln(Format('gedcomlint 0.6 lines=%d records=%d errors=%d warnings=%d',
+  Writeln(Format('gedcomlint 0.7 lines=%d records=%d errors=%d warnings=%d',
     [Length(Lines), Length(Recs), ErrCount, WarnCount]));
   if ErrCount > 0 then Halt(1) else Halt(0);
 end.
