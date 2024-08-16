@@ -18,3 +18,6 @@
 ## v0.11.0 — 2022-08-20
 - record parse GEDCOM date ranges and extract birth, death, and marriage events implementation notes in DEVLOG
 
+## v0.14.0 — 2024-08-16
+- tighten write quoted CSV issue register with record-type counts and reporter header implementation notes...
+
