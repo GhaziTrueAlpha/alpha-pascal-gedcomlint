@@ -28,7 +28,7 @@ var
   Recs: array of TRecInfo;
   Issues: array of TIssue;
   WorkList: TStringList;
-  IssueCount, ErrCount, WarnCount, I: Integer;
+  IssueCount, ErrCount, WarnCount, I, K, IndiCount, FamCount: Integer;
 
 procedure AddIssue(const Sev, Code, Detail, RecId: string; LineNo: Integer);
 begin
@@ -43,11 +43,11 @@ begin
 end;
 
 function FindRec(const Xref: string): Integer;
-var K: Integer;
+var N: Integer;
 begin
   Result := -1;
-  for K := 0 to High(Recs) do
-    if Recs[K].Xref = Xref then begin Result := K; Exit; end;
+  for N := 0 to High(Recs) do
+    if Recs[N].Xref = Xref then begin Result := N; Exit; end;
 end;
 
 function NextToken(var S: string): string;
@@ -74,8 +74,7 @@ begin
 end;
 
 function FirstRef(const V: string): string;
-var S: string;
-  P: Integer;
+var S: string; P: Integer;
 begin
   S := Trim(V);
   P := Pos(' ', S);
@@ -84,13 +83,13 @@ begin
 end;
 
 function ValidTag(const T: string): Boolean;
-var K: Integer;
+var N: Integer;
 begin
   Result := False;
   if T = '' then Exit;
   if not (T[1] in ['A'..'Z', '_']) then Exit;
-  for K := 2 to Length(T) do
-    if not (T[K] in ['A'..'Z', '0'..'9', '_']) then Exit;
+  for N := 2 to Length(T) do
+    if not (T[N] in ['A'..'Z', '0'..'9', '_']) then Exit;
   Result := True;
 end;
 
@@ -127,7 +126,7 @@ end;
 
 procedure TokenizeLines(SL: TStringList);
 var
-  K, PrevLevel: Integer;
+  N, PrevLevel: Integer;
   Raw: string;
   L: TLine;
   HavePrev: Boolean;
@@ -135,13 +134,13 @@ begin
   SetLength(Lines, 0);
   PrevLevel := -1;
   HavePrev := False;
-  for K := 0 to SL.Count - 1 do
+  for N := 0 to SL.Count - 1 do
   begin
-    Raw := SL[K];
-    if K = 0 then
+    Raw := SL[N];
+    if N = 0 then
       if Copy(Raw, 1, 3) = UTF8BOM then Delete(Raw, 1, 3);
     if Trim(Raw) = '' then Continue;
-    ParseLine(Raw, K + 1, L);
+    ParseLine(Raw, N + 1, L);
     if L.Level < 0 then
       AddIssue('ERROR', 'BAD_LINE', 'cannot parse level or tag', '', L.LineNo)
     else
@@ -165,51 +164,51 @@ begin
 end;
 
 function RecLastLine(R: Integer): Integer;
-var K: Integer;
+var N: Integer;
 begin
   Result := High(Lines);
-  for K := Recs[R].RecordLine + 1 to High(Lines) do
-    if Lines[K].Level = 0 then
+  for N := Recs[R].RecordLine + 1 to High(Lines) do
+    if Lines[N].Level = 0 then
     begin
-      Result := K - 1;
+      Result := N - 1;
       Exit;
     end;
 end;
 
 function FamilyHasRef(FamIdx: Integer; const Tag1, Tag2, RefXref: string): Boolean;
-var K, Last: Integer;
+var N, Last: Integer;
 begin
   Result := False;
   if FamIdx < 0 then Exit;
   Last := RecLastLine(FamIdx);
-  for K := Recs[FamIdx].RecordLine + 1 to Last do
-    if (Lines[K].Level = 1) and ((Lines[K].Tag = Tag1) or ((Tag2 <> '') and (Lines[K].Tag = Tag2))) then
-      if FirstRef(Lines[K].Value) = RefXref then begin Result := True; Exit; end;
+  for N := Recs[FamIdx].RecordLine + 1 to Last do
+    if (Lines[N].Level = 1) and ((Lines[N].Tag = Tag1) or ((Tag2 <> '') and (Lines[N].Tag = Tag2))) then
+      if FirstRef(Lines[N].Value) = RefXref then begin Result := True; Exit; end;
 end;
 
 function IndiHasFamilyEdge(IndiIdx: Integer; const Tag, FamXref: string): Boolean;
-var K, Last: Integer;
+var N, Last: Integer;
 begin
   Result := False;
   if IndiIdx < 0 then Exit;
   Last := RecLastLine(IndiIdx);
-  for K := Recs[IndiIdx].RecordLine + 1 to Last do
-    if (Lines[K].Level = 1) and (Lines[K].Tag = Tag) and (FirstRef(Lines[K].Value) = FamXref) then
+  for N := Recs[IndiIdx].RecordLine + 1 to Last do
+    if (Lines[N].Level = 1) and (Lines[N].Tag = Tag) and (FirstRef(Lines[N].Value) = FamXref) then
       begin Result := True; Exit; end;
 end;
 
 function FamilyMemberIdx(FamIdx: Integer; const Tag: string): Integer;
 var
-  K, Last: Integer;
+  N, Last: Integer;
   Ref: string;
 begin
   Result := -1;
   if FamIdx < 0 then Exit;
   Last := RecLastLine(FamIdx);
-  for K := Recs[FamIdx].RecordLine + 1 to Last do
-    if (Lines[K].Level = 1) and (Lines[K].Tag = Tag) then
+  for N := Recs[FamIdx].RecordLine + 1 to Last do
+    if (Lines[N].Level = 1) and (Lines[N].Tag = Tag) then
     begin
-      Ref := FirstRef(Lines[K].Value);
+      Ref := FirstRef(Lines[N].Value);
       if LooksLikeXref(Ref) then
       begin
         Result := FindRec(Ref);
@@ -225,16 +224,16 @@ end;
 
 function ExtractYear(const S: string): Integer;
 var
-  K, J, N: Integer;
+  N, J, Y: Integer;
   Digits: string;
 begin
   Result := 0;
-  K := 1;
-  while K <= Length(S) do
+  N := 1;
+  while N <= Length(S) do
   begin
-    if S[K] in ['0'..'9'] then
+    if S[N] in ['0'..'9'] then
     begin
-      J := K;
+      J := N;
       Digits := '';
       while (J <= Length(S)) and (S[J] in ['0'..'9']) do
       begin
@@ -243,16 +242,16 @@ begin
       end;
       if Length(Digits) = 4 then
       begin
-        N := StrToIntDef(Digits, 0);
-        if (N >= 1000) and (N <= 2999) then
+        Y := StrToIntDef(Digits, 0);
+        if (Y >= 1000) and (Y <= 2999) then
         begin
-          Result := N;
+          Result := Y;
           Exit;
         end;
       end;
-      K := J;
+      N := J;
     end
-    else Inc(K);
+    else Inc(N);
   end;
 end;
 
@@ -276,12 +275,7 @@ begin
     Y := ExtractYear(Copy(U, P + 5, MaxInt));
     if Y = 0 then Exit;
     Hi := Y;
-    if Lo > Hi then
-    begin
-      Tmp := Lo;
-      Lo := Hi;
-      Hi := Tmp;
-    end;
+    if Lo > Hi then begin Tmp := Lo; Lo := Hi; Hi := Tmp; end;
     Result := True;
     Exit;
   end;
@@ -289,19 +283,13 @@ begin
   begin
     Y := ExtractYear(Copy(U, 5, MaxInt));
     if Y = 0 then Exit;
-    Lo := 0;
-    Hi := Y;
-    Result := True;
-    Exit;
+    Lo := 0; Hi := Y; Result := True; Exit;
   end;
   if Copy(U, 1, 4) = 'AFT ' then
   begin
     Y := ExtractYear(Copy(U, 5, MaxInt));
     if Y = 0 then Exit;
-    Lo := Y;
-    Hi := 9999;
-    Result := True;
-    Exit;
+    Lo := Y; Hi := 9999; Result := True; Exit;
   end;
   if Copy(U, 1, 4) = 'ABT ' then
   begin
@@ -317,45 +305,41 @@ begin
   Y := ExtractYear(U);
   if Y > 0 then
   begin
-    Lo := Y;
-    Hi := Y;
-    Result := True;
+    Lo := Y; Hi := Y; Result := True;
   end;
 end;
 
 procedure BuildRecords;
 var
-  K, N: Integer;
+  N, C: Integer;
 begin
   SetLength(Recs, 0);
-  for K := 0 to High(Lines) do
-    if (Lines[K].Level = 0) and (Lines[K].Tag <> '') and ValidTag(Lines[K].Tag) then
+  for N := 0 to High(Lines) do
+    if (Lines[N].Level = 0) and (Lines[N].Tag <> '') and ValidTag(Lines[N].Tag) then
     begin
-      if Lines[K].Xref <> '' then
+      if Lines[N].Xref <> '' then
       begin
-        if not LooksLikeXref(Lines[K].Xref) then Continue;
-        if FindRec(Lines[K].Xref) >= 0 then
-          AddIssue('ERROR', 'DUP_XREF', 'duplicate record id ' + Lines[K].Xref,
-            Lines[K].Xref, Lines[K].LineNo)
+        if not LooksLikeXref(Lines[N].Xref) then Continue;
+        if FindRec(Lines[N].Xref) >= 0 then
+          AddIssue('ERROR', 'DUP_XREF', 'duplicate record id ' + Lines[N].Xref, Lines[N].Xref, Lines[N].LineNo)
         else
         begin
-          N := Length(Recs);
-          SetLength(Recs, N + 1);
-          Recs[N] := Default(TRecInfo);
-          Recs[N].Xref := Lines[K].Xref;
-          Recs[N].RecType := Lines[K].Tag;
-          Recs[N].RecordLine := K;
+          C := Length(Recs);
+          SetLength(Recs, C + 1);
+          Recs[C] := Default(TRecInfo);
+          Recs[C].Xref := Lines[N].Xref;
+          Recs[C].RecType := Lines[N].Tag;
+          Recs[C].RecordLine := N;
         end;
       end
-      else if (Lines[K].Tag <> 'HEAD') and (Lines[K].Tag <> 'TRLR') then
-        AddIssue('ERROR', 'MISSING_XREF', 'top-level ' + Lines[K].Tag + ' record has no id',
-          '', Lines[K].LineNo);
+      else if (Lines[N].Tag <> 'HEAD') and (Lines[N].Tag <> 'TRLR') then
+        AddIssue('ERROR', 'MISSING_XREF', 'top-level ' + Lines[N].Tag + ' record has no id', '', Lines[N].LineNo);
     end;
 end;
 
 procedure CheckLinks;
 var
-  R, K, Last, T, HusbCount, WifeCount: Integer;
+  R, N, Last, T, HusbCount, WifeCount: Integer;
   Tag, Ref, FamRef: string;
   HasRef: Boolean;
 begin
@@ -364,26 +348,26 @@ begin
     if Recs[R].RecType = 'INDI' then
     begin
       Last := RecLastLine(R);
-      for K := Recs[R].RecordLine + 1 to Last do
-        if (Lines[K].Level = 1) and ((Lines[K].Tag = 'FAMC') or (Lines[K].Tag = 'FAMS')) then
+      for N := Recs[R].RecordLine + 1 to Last do
+        if (Lines[N].Level = 1) and ((Lines[N].Tag = 'FAMC') or (Lines[N].Tag = 'FAMS')) then
         begin
-          Tag := Lines[K].Tag;
-          Ref := FirstRef(Lines[K].Value);
+          Tag := Lines[N].Tag;
+          Ref := FirstRef(Lines[N].Value);
           if not LooksLikeXref(Ref) then
-            AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed family reference', Recs[R].Xref, Lines[K].LineNo)
+            AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed family reference', Recs[R].Xref, Lines[N].LineNo)
           else
           begin
             T := FindRec(Ref);
             if T < 0 then
-              AddIssue('ERROR', 'ORPHAN_LINK', Tag + ' references missing ' + Ref, Recs[R].Xref, Lines[K].LineNo)
+              AddIssue('ERROR', 'ORPHAN_LINK', Tag + ' references missing ' + Ref, Recs[R].Xref, Lines[N].LineNo)
             else if Recs[T].RecType <> 'FAM' then
-              AddIssue('ERROR', 'WRONG_TYPE', Tag + ' must reference FAM not ' + Recs[T].RecType, Recs[R].Xref, Lines[K].LineNo)
+              AddIssue('ERROR', 'WRONG_TYPE', Tag + ' must reference FAM not ' + Recs[T].RecType, Recs[R].Xref, Lines[N].LineNo)
             else
             begin
               if Tag = 'FAMC' then HasRef := FamilyHasRef(T, 'CHIL', '', Recs[R].Xref)
               else HasRef := FamilyHasRef(T, 'HUSB', 'WIFE', Recs[R].Xref);
               if not HasRef then
-                AddIssue('ERROR', 'ASYMMETRIC_LINK', Tag + ' ' + Ref + ' is not reciprocated by family', Recs[R].Xref, Lines[K].LineNo);
+                AddIssue('ERROR', 'ASYMMETRIC_LINK', Tag + ' ' + Ref + ' is not reciprocated by family', Recs[R].Xref, Lines[N].LineNo);
             end;
           end;
         end;
@@ -393,29 +377,29 @@ begin
       Last := RecLastLine(R);
       HusbCount := 0;
       WifeCount := 0;
-      for K := Recs[R].RecordLine + 1 to Last do
-        if (Lines[K].Level = 1) and ((Lines[K].Tag = 'HUSB') or (Lines[K].Tag = 'WIFE') or (Lines[K].Tag = 'CHIL')) then
+      for N := Recs[R].RecordLine + 1 to Last do
+        if (Lines[N].Level = 1) and ((Lines[N].Tag = 'HUSB') or (Lines[N].Tag = 'WIFE') or (Lines[N].Tag = 'CHIL')) then
         begin
-          Tag := Lines[K].Tag;
-          Ref := FirstRef(Lines[K].Value);
+          Tag := Lines[N].Tag;
+          Ref := FirstRef(Lines[N].Value);
           if Tag = 'HUSB' then Inc(HusbCount);
           if Tag = 'WIFE' then Inc(WifeCount);
           if not LooksLikeXref(Ref) then
-            AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed individual reference', Recs[R].Xref, Lines[K].LineNo)
+            AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed individual reference', Recs[R].Xref, Lines[N].LineNo)
           else
           begin
             T := FindRec(Ref);
             if T < 0 then
-              AddIssue('ERROR', 'ORPHAN_LINK', Tag + ' references missing ' + Ref, Recs[R].Xref, Lines[K].LineNo)
+              AddIssue('ERROR', 'ORPHAN_LINK', Tag + ' references missing ' + Ref, Recs[R].Xref, Lines[N].LineNo)
             else if Recs[T].RecType <> 'INDI' then
-              AddIssue('ERROR', 'WRONG_TYPE', Tag + ' must reference INDI not ' + Recs[T].RecType, Recs[R].Xref, Lines[K].LineNo)
+              AddIssue('ERROR', 'WRONG_TYPE', Tag + ' must reference INDI not ' + Recs[T].RecType, Recs[R].Xref, Lines[N].LineNo)
             else
             begin
               FamRef := Recs[R].Xref;
               if Tag = 'CHIL' then HasRef := IndiHasFamilyEdge(T, 'FAMC', FamRef)
               else HasRef := IndiHasFamilyEdge(T, 'FAMS', FamRef);
               if not HasRef then
-                AddIssue('ERROR', 'ASYMMETRIC_LINK', Tag + ' ' + Ref + ' lacks back-reference to ' + FamRef, Recs[R].Xref, Lines[K].LineNo);
+                AddIssue('ERROR', 'ASYMMETRIC_LINK', Tag + ' ' + Ref + ' lacks back-reference to ' + FamRef, Recs[R].Xref, Lines[N].LineNo);
             end;
           end;
         end;
@@ -429,47 +413,41 @@ end;
 
 procedure ExtractDates;
 var
-  R, K, Last, Lo, Hi: Integer;
+  R, N, Last, Lo, Hi: Integer;
   Ev: string;
 begin
   for R := 0 to High(Recs) do
   begin
     Ev := '';
     Last := RecLastLine(R);
-    for K := Recs[R].RecordLine + 1 to Last do
+    for N := Recs[R].RecordLine + 1 to Last do
     begin
-      if Lines[K].Level = 1 then
+      if Lines[N].Level = 1 then
       begin
-        if (Lines[K].Tag = 'BIRT') or (Lines[K].Tag = 'DEAT') or (Lines[K].Tag = 'MARR') then
-          Ev := Lines[K].Tag
+        if (Lines[N].Tag = 'BIRT') or (Lines[N].Tag = 'DEAT') or (Lines[N].Tag = 'MARR') then
+          Ev := Lines[N].Tag
         else Ev := '';
       end
-      else if (Lines[K].Level = 2) and (Lines[K].Tag = 'DATE') and (Ev <> '') then
+      else if (Lines[N].Level = 2) and (Lines[N].Tag = 'DATE') and (Ev <> '') then
       begin
-        if ParseDateRange(Lines[K].Value, Lo, Hi) then
+        if ParseDateRange(Lines[N].Value, Lo, Hi) then
         begin
           if (Recs[R].RecType = 'INDI') and (Ev = 'BIRT') and (not Recs[R].HasBirth) then
           begin
-            Recs[R].HasBirth := True;
-            Recs[R].BirthLo := Lo;
-            Recs[R].BirthHi := Hi;
+            Recs[R].HasBirth := True; Recs[R].BirthLo := Lo; Recs[R].BirthHi := Hi;
           end
           else if (Recs[R].RecType = 'INDI') and (Ev = 'DEAT') and (not Recs[R].HasDeath) then
           begin
-            Recs[R].HasDeath := True;
-            Recs[R].DeathLo := Lo;
-            Recs[R].DeathHi := Hi;
+            Recs[R].HasDeath := True; Recs[R].DeathLo := Lo; Recs[R].DeathHi := Hi;
           end
           else if (Recs[R].RecType = 'FAM') and (Ev = 'MARR') and (not Recs[R].HasMarr) then
           begin
-            Recs[R].HasMarr := True;
-            Recs[R].MarrLo := Lo;
-            Recs[R].MarrHi := Hi;
+            Recs[R].HasMarr := True; Recs[R].MarrLo := Lo; Recs[R].MarrHi := Hi;
           end;
         end
         else
-          AddIssue('WARNING', 'BAD_DATE', 'unrecognized DATE value in ' + Ev + ': ' + Lines[K].Value,
-            Recs[R].Xref, Lines[K].LineNo);
+          AddIssue('WARNING', 'BAD_DATE', 'unrecognized DATE value in ' + Ev + ': ' + Lines[N].Value,
+            Recs[R].Xref, Lines[N].LineNo);
       end;
     end;
   end;
@@ -477,7 +455,7 @@ end;
 
 procedure CheckChronology;
 var
-  R, K, Last, Ch, Mo, Fa: Integer;
+  R, N, Last, Ch, Mo, Fa: Integer;
   Ref: string;
 begin
   for R := 0 to High(Recs) do
@@ -498,28 +476,28 @@ begin
           AddIssue('ERROR', 'MARRIAGE_BEFORE_BIRTH', 'marriage precedes wife birth', Recs[R].Xref, Recs[R].RecordLine + 1);
       end;
       Last := RecLastLine(R);
-      for K := Recs[R].RecordLine + 1 to Last do
-        if (Lines[K].Level = 1) and (Lines[K].Tag = 'CHIL') then
+      for N := Recs[R].RecordLine + 1 to Last do
+        if (Lines[N].Level = 1) and (Lines[N].Tag = 'CHIL') then
         begin
-          Ref := FirstRef(Lines[K].Value);
+          Ref := FirstRef(Lines[N].Value);
           Ch := FindRec(Ref);
           if (Ch >= 0) and (Recs[Ch].RecType = 'INDI') and Recs[Ch].HasBirth and (Recs[Ch].BirthLo > 0) then
           begin
             if (Fa >= 0) and Recs[Fa].HasBirth then
             begin
               if Recs[Fa].HasDeath and (Recs[Ch].BirthLo > Recs[Fa].DeathHi) then
-                AddIssue('ERROR', 'CHILD_AFTER_DEATH', 'child birth after father death', Recs[Ch].Xref, Lines[K].LineNo);
+                AddIssue('ERROR', 'CHILD_AFTER_DEATH', 'child birth after father death', Recs[Ch].Xref, Lines[N].LineNo);
               if (Recs[Fa].BirthLo > 0) and (Recs[Fa].BirthHi < 3000) and
                  (Recs[Ch].BirthLo - Recs[Fa].BirthHi < 13) then
-                AddIssue('ERROR', 'PARENT_TOO_YOUNG', 'father too young for child birth', Recs[Ch].Xref, Lines[K].LineNo);
+                AddIssue('ERROR', 'PARENT_TOO_YOUNG', 'father too young for child birth', Recs[Ch].Xref, Lines[N].LineNo);
             end;
             if (Mo >= 0) and Recs[Mo].HasBirth then
             begin
               if Recs[Mo].HasDeath and (Recs[Ch].BirthLo > Recs[Mo].DeathHi) then
-                AddIssue('ERROR', 'CHILD_AFTER_DEATH', 'child birth after mother death', Recs[Ch].Xref, Lines[K].LineNo);
+                AddIssue('ERROR', 'CHILD_AFTER_DEATH', 'child birth after mother death', Recs[Ch].Xref, Lines[N].LineNo);
               if (Recs[Mo].BirthLo > 0) and (Recs[Mo].BirthHi < 3000) and
                  (Recs[Ch].BirthLo - Recs[Mo].BirthHi < 12) then
-                AddIssue('ERROR', 'PARENT_TOO_YOUNG', 'mother too young for child birth', Recs[Ch].Xref, Lines[K].LineNo);
+                AddIssue('ERROR', 'PARENT_TOO_YOUNG', 'mother too young for child birth', Recs[Ch].Xref, Lines[N].LineNo);
             end;
           end;
         end;
@@ -527,10 +505,38 @@ begin
   end;
 end;
 
+function CsvField(const S: string): string;
+begin
+  if (Pos(',', S) > 0) or (Pos('"', S) > 0) then
+    Result := '"' + StringReplace(S, '"', '""', [rfReplaceAll]) + '"'
+  else
+    Result := S;
+end;
+
+procedure WriteCsv(const Path: string);
+var
+  SL: TStringList;
+  N: Integer;
+begin
+  SL := TStringList.Create;
+  try
+    SL.Add('severity,code,line,record,detail');
+    for N := 0 to IssueCount - 1 do
+      SL.Add(CsvField(Issues[N].Sev) + ',' + CsvField(Issues[N].Code) + ',' +
+        IntToStr(Issues[N].LineNo) + ',' + CsvField(Issues[N].RecId) + ',' +
+        CsvField(Issues[N].Detail));
+    SL.SaveToFile(Path);
+  finally
+    SL.Free;
+  end;
+end;
+
 begin
   IssueCount := 0;
   ErrCount := 0;
   WarnCount := 0;
+  IndiCount := 0;
+  FamCount := 0;
   CsvPath := '';
   CleanPath := '';
   if ParamCount < 1 then
@@ -574,13 +580,23 @@ begin
   CheckLinks;
   ExtractDates;
   CheckChronology;
+  for K := 0 to High(Recs) do
+    if Recs[K].RecType = 'INDI' then Inc(IndiCount)
+    else if Recs[K].RecType = 'FAM' then Inc(FamCount);
+  Writeln(Format('gedcomlint 0.8 lines=%d records=%d individuals=%d families=%d',
+    [Length(Lines), Length(Recs), IndiCount, FamCount]));
   for I := 0 to IssueCount - 1 do
   begin
     if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
     Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
       Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
   end;
-  Writeln(Format('gedcomlint 0.7 lines=%d records=%d errors=%d warnings=%d',
-    [Length(Lines), Length(Recs), ErrCount, WarnCount]));
+  if CsvPath <> '' then
+  begin
+    WriteCsv(CsvPath);
+    Writeln('csv_written: ', CsvPath);
+  end;
+  Writeln(Format('summary: errors=%d warnings=%d issues=%d',
+    [ErrCount, WarnCount, IssueCount]));
   if ErrCount > 0 then Halt(1) else Halt(0);
 end.
