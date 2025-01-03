@@ -21,3 +21,6 @@
 ## v0.14.0 — 2024-08-16
 - tighten write quoted CSV issue register with record-type counts and reporter header implementation notes...
 
+## v0.16.0 — 2025-01-03
+- expand add cleaned GEDCOM output with BOM stripping and trailing whitespace trim implementation notes in...
+
