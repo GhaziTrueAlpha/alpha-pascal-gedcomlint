@@ -531,6 +531,27 @@ begin
   end;
 end;
 
+procedure WriteClean(const Path: string; SL: TStringList);
+var
+  Clean: TStringList;
+  N: Integer;
+  S: string;
+begin
+  Clean := TStringList.Create;
+  try
+    for N := 0 to SL.Count - 1 do
+    begin
+      S := SL[N];
+      if N = 0 then
+        if Copy(S, 1, 3) = UTF8BOM then Delete(S, 1, 3);
+      Clean.Add(TrimRight(S));
+    end;
+    Clean.SaveToFile(Path);
+  finally
+    Clean.Free;
+  end;
+end;
+
 begin
   IssueCount := 0;
   ErrCount := 0;
@@ -573,30 +594,35 @@ begin
   try
     WorkList.LoadFromFile(InPath);
     TokenizeLines(WorkList);
+    BuildRecords;
+    CheckLinks;
+    ExtractDates;
+    CheckChronology;
+    for K := 0 to High(Recs) do
+      if Recs[K].RecType = 'INDI' then Inc(IndiCount)
+      else if Recs[K].RecType = 'FAM' then Inc(FamCount);
+    Writeln(Format('gedcomlint 0.9 lines=%d records=%d individuals=%d families=%d',
+      [Length(Lines), Length(Recs), IndiCount, FamCount]));
+    for I := 0 to IssueCount - 1 do
+    begin
+      if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
+      Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
+        Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
+    end;
+    if CsvPath <> '' then
+    begin
+      WriteCsv(CsvPath);
+      Writeln('csv_written: ', CsvPath);
+    end;
+    if CleanPath <> '' then
+    begin
+      WriteClean(CleanPath, WorkList);
+      Writeln('clean_written: ', CleanPath);
+    end;
+    Writeln(Format('summary: errors=%d warnings=%d issues=%d',
+      [ErrCount, WarnCount, IssueCount]));
   finally
     WorkList.Free;
   end;
-  BuildRecords;
-  CheckLinks;
-  ExtractDates;
-  CheckChronology;
-  for K := 0 to High(Recs) do
-    if Recs[K].RecType = 'INDI' then Inc(IndiCount)
-    else if Recs[K].RecType = 'FAM' then Inc(FamCount);
-  Writeln(Format('gedcomlint 0.8 lines=%d records=%d individuals=%d families=%d',
-    [Length(Lines), Length(Recs), IndiCount, FamCount]));
-  for I := 0 to IssueCount - 1 do
-  begin
-    if Issues[I].Sev = 'ERROR' then Inc(ErrCount) else Inc(WarnCount);
-    Writeln(Format('%s %s line %d [%s] %s', [Issues[I].Sev, Issues[I].Code,
-      Issues[I].LineNo, Issues[I].RecId, Issues[I].Detail]));
-  end;
-  if CsvPath <> '' then
-  begin
-    WriteCsv(CsvPath);
-    Writeln('csv_written: ', CsvPath);
-  end;
-  Writeln(Format('summary: errors=%d warnings=%d issues=%d',
-    [ErrCount, WarnCount, IssueCount]));
   if ErrCount > 0 then Halt(1) else Halt(0);
 end.
