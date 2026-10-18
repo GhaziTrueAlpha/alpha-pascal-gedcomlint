@@ -55,16 +55,8 @@ var P: Integer;
 begin
   S := TrimLeft(S);
   P := Pos(' ', S);
-  if P = 0 then
-  begin
-    Result := S;
-    S := '';
-  end
-  else
-  begin
-    Result := Copy(S, 1, P - 1);
-    S := TrimLeft(Copy(S, P + 1, MaxInt));
-  end;
+  if P = 0 then begin Result := S; S := ''; end
+  else begin Result := Copy(S, 1, P - 1); S := TrimLeft(Copy(S, P + 1, MaxInt)); end;
 end;
 
 function LooksLikeXref(const S: string): Boolean;
@@ -96,31 +88,16 @@ end;
 procedure ParseLine(const Raw: string; LineNo: Integer; var L: TLine);
 var S, T1, T2: string;
 begin
-  L.Level := -1;
-  L.Xref := '';
-  L.Tag := '';
-  L.Value := '';
-  L.Raw := Raw;
-  L.LineNo := LineNo;
+  L.Level := -1; L.Xref := ''; L.Tag := ''; L.Value := '';
+  L.Raw := Raw; L.LineNo := LineNo;
   S := TrimLeft(Raw);
   if S = '' then Exit;
   T1 := NextToken(S);
-  if not TryStrToInt(T1, L.Level) or (L.Level < 0) then
-  begin
-    L.Level := -1;
-    Exit;
-  end;
+  if not TryStrToInt(T1, L.Level) or (L.Level < 0) then begin L.Level := -1; Exit; end;
   T2 := NextToken(S);
   if (Length(T2) >= 2) and (T2[1] = '@') and (T2[Length(T2)] = '@') then
-  begin
-    L.Xref := T2;
-    L.Tag := NextToken(S);
-  end
-  else
-  begin
-    L.Xref := '';
-    L.Tag := T2;
-  end;
+  begin L.Xref := T2; L.Tag := NextToken(S); end
+  else begin L.Xref := ''; L.Tag := T2; end;
   L.Value := TrimRight(S);
 end;
 
@@ -168,11 +145,7 @@ var N: Integer;
 begin
   Result := High(Lines);
   for N := Recs[R].RecordLine + 1 to High(Lines) do
-    if Lines[N].Level = 0 then
-    begin
-      Result := N - 1;
-      Exit;
-    end;
+    if Lines[N].Level = 0 then begin Result := N - 1; Exit; end;
 end;
 
 function FamilyHasRef(FamIdx: Integer; const Tag1, Tag2, RefXref: string): Boolean;
@@ -198,9 +171,7 @@ begin
 end;
 
 function FamilyMemberIdx(FamIdx: Integer; const Tag: string): Integer;
-var
-  N, Last: Integer;
-  Ref: string;
+var N, Last: Integer; Ref: string;
 begin
   Result := -1;
   if FamIdx < 0 then Exit;
@@ -223,9 +194,7 @@ begin
 end;
 
 function ExtractYear(const S: string): Integer;
-var
-  N, J, Y: Integer;
-  Digits: string;
+var N, J, Y: Integer; Digits: string;
 begin
   Result := 0;
   N := 1;
@@ -236,18 +205,11 @@ begin
       J := N;
       Digits := '';
       while (J <= Length(S)) and (S[J] in ['0'..'9']) do
-      begin
-        Digits := Digits + S[J];
-        Inc(J);
-      end;
+      begin Digits := Digits + S[J]; Inc(J); end;
       if Length(Digits) = 4 then
       begin
         Y := StrToIntDef(Digits, 0);
-        if (Y >= 1000) and (Y <= 2999) then
-        begin
-          Result := Y;
-          Exit;
-        end;
+        if (Y >= 1000) and (Y <= 2999) then begin Result := Y; Exit; end;
       end;
       N := J;
     end
@@ -256,13 +218,9 @@ begin
 end;
 
 function ParseDateRange(const S: string; out Lo, Hi: Integer): Boolean;
-var
-  U: string;
-  P, Y, Tmp: Integer;
+var U: string; P, Y, Tmp: Integer;
 begin
-  Result := False;
-  Lo := 0;
-  Hi := 0;
+  Result := False; Lo := 0; Hi := 0;
   U := UpperCase(Trim(S));
   if U = '' then Exit;
   if Copy(U, 1, 4) = 'BET ' then
@@ -276,42 +234,26 @@ begin
     if Y = 0 then Exit;
     Hi := Y;
     if Lo > Hi then begin Tmp := Lo; Lo := Hi; Hi := Tmp; end;
-    Result := True;
-    Exit;
+    Result := True; Exit;
   end;
   if Copy(U, 1, 4) = 'BEF ' then
-  begin
-    Y := ExtractYear(Copy(U, 5, MaxInt));
-    if Y = 0 then Exit;
-    Lo := 0; Hi := Y; Result := True; Exit;
-  end;
+  begin Y := ExtractYear(Copy(U, 5, MaxInt)); if Y = 0 then Exit; Lo := 0; Hi := Y; Result := True; Exit; end;
   if Copy(U, 1, 4) = 'AFT ' then
-  begin
-    Y := ExtractYear(Copy(U, 5, MaxInt));
-    if Y = 0 then Exit;
-    Lo := Y; Hi := 9999; Result := True; Exit;
-  end;
+  begin Y := ExtractYear(Copy(U, 5, MaxInt)); if Y = 0 then Exit; Lo := Y; Hi := 9999; Result := True; Exit; end;
   if Copy(U, 1, 4) = 'ABT ' then
   begin
     Y := ExtractYear(Copy(U, 5, MaxInt));
     if Y = 0 then Exit;
-    Lo := Y - 1;
-    if Lo < 0 then Lo := 0;
-    Hi := Y + 1;
-    if Hi > 2999 then Hi := 2999;
-    Result := True;
-    Exit;
+    Lo := Y - 1; if Lo < 0 then Lo := 0;
+    Hi := Y + 1; if Hi > 2999 then Hi := 2999;
+    Result := True; Exit;
   end;
   Y := ExtractYear(U);
-  if Y > 0 then
-  begin
-    Lo := Y; Hi := Y; Result := True;
-  end;
+  if Y > 0 then begin Lo := Y; Hi := Y; Result := True; end;
 end;
 
 procedure BuildRecords;
-var
-  N, C: Integer;
+var N, C: Integer;
 begin
   SetLength(Recs, 0);
   for N := 0 to High(Lines) do
@@ -375,8 +317,7 @@ begin
     else if Recs[R].RecType = 'FAM' then
     begin
       Last := RecLastLine(R);
-      HusbCount := 0;
-      WifeCount := 0;
+      HusbCount := 0; WifeCount := 0;
       for N := Recs[R].RecordLine + 1 to Last do
         if (Lines[N].Level = 1) and ((Lines[N].Tag = 'HUSB') or (Lines[N].Tag = 'WIFE') or (Lines[N].Tag = 'CHIL')) then
         begin
@@ -433,17 +374,11 @@ begin
         if ParseDateRange(Lines[N].Value, Lo, Hi) then
         begin
           if (Recs[R].RecType = 'INDI') and (Ev = 'BIRT') and (not Recs[R].HasBirth) then
-          begin
-            Recs[R].HasBirth := True; Recs[R].BirthLo := Lo; Recs[R].BirthHi := Hi;
-          end
+          begin Recs[R].HasBirth := True; Recs[R].BirthLo := Lo; Recs[R].BirthHi := Hi; end
           else if (Recs[R].RecType = 'INDI') and (Ev = 'DEAT') and (not Recs[R].HasDeath) then
-          begin
-            Recs[R].HasDeath := True; Recs[R].DeathLo := Lo; Recs[R].DeathHi := Hi;
-          end
+          begin Recs[R].HasDeath := True; Recs[R].DeathLo := Lo; Recs[R].DeathHi := Hi; end
           else if (Recs[R].RecType = 'FAM') and (Ev = 'MARR') and (not Recs[R].HasMarr) then
-          begin
-            Recs[R].HasMarr := True; Recs[R].MarrLo := Lo; Recs[R].MarrHi := Hi;
-          end;
+          begin Recs[R].HasMarr := True; Recs[R].MarrLo := Lo; Recs[R].MarrHi := Hi; end;
         end
         else
           AddIssue('WARNING', 'BAD_DATE', 'unrecognized DATE value in ' + Ev + ': ' + Lines[N].Value,
@@ -503,6 +438,49 @@ begin
         end;
     end;
   end;
+end;
+
+function IssueLess(const A, B: TIssue): Boolean;
+begin
+  if A.LineNo <> B.LineNo then begin Result := A.LineNo < B.LineNo; Exit; end;
+  if A.Code <> B.Code then begin Result := A.Code < B.Code; Exit; end;
+  if A.RecId <> B.RecId then begin Result := A.RecId < B.RecId; Exit; end;
+  Result := A.Detail < B.Detail;
+end;
+
+function SameIssue(const A, B: TIssue): Boolean;
+begin
+  Result := (A.LineNo = B.LineNo) and (A.Code = B.Code) and (A.RecId = B.RecId) and
+    (A.Detail = B.Detail) and (A.Sev = B.Sev);
+end;
+
+procedure SortAndDedupeIssues;
+var
+  N, J, OutN: Integer;
+  Tmp: TIssue;
+begin
+  for N := 1 to IssueCount - 1 do
+  begin
+    Tmp := Issues[N];
+    J := N - 1;
+    while (J >= 0) and IssueLess(Tmp, Issues[J]) do
+    begin
+      Issues[J + 1] := Issues[J];
+      Dec(J);
+    end;
+    Issues[J + 1] := Tmp;
+  end;
+  OutN := 0;
+  N := 0;
+  while N < IssueCount do
+  begin
+    J := N + 1;
+    while (J < IssueCount) and SameIssue(Issues[N], Issues[J]) do Inc(J);
+    Issues[OutN] := Issues[N];
+    Inc(OutN);
+    N := J;
+  end;
+  IssueCount := OutN;
 end;
 
 function CsvField(const S: string): string;
@@ -598,10 +576,11 @@ begin
     CheckLinks;
     ExtractDates;
     CheckChronology;
+    SortAndDedupeIssues;
     for K := 0 to High(Recs) do
       if Recs[K].RecType = 'INDI' then Inc(IndiCount)
       else if Recs[K].RecType = 'FAM' then Inc(FamCount);
-    Writeln(Format('gedcomlint 0.9 lines=%d records=%d individuals=%d families=%d',
+    Writeln(Format('gedcomlint 0.9.1 lines=%d records=%d individuals=%d families=%d',
       [Length(Lines), Length(Recs), IndiCount, FamCount]));
     for I := 0 to IssueCount - 1 do
     begin
