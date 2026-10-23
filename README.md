@@ -4,15 +4,15 @@
 
 **Stack:** Pascal
 
-**Status:** v0.17.0 development checkpoint (2025-01-14)
+**Status:** v0.20.0 development checkpoint (2026-10-23)
 
 ## Recent checkpoints
-- v0.12.0 (2022-09-11): parse GEDCOM date ranges and extract birth, death, and marriage events
-- v0.13.0 (2024-08-04): check lifecycle chronology for parent age, death, birth, and marriage order
-- v0.14.0 (2024-08-16): tighten write quoted CSV issue register with record-type counts and reporter header implementation notes...
 - v0.15.0 (2024-12-28): write quoted CSV issue register with record-type counts and reporter header
 - v0.16.0 (2025-01-03): expand add cleaned GEDCOM output with BOM stripping and trailing whitespace trim implementation notes in...
 - v0.17.0 (2025-01-14): tighten add cleaned GEDCOM output with BOM stripping and trailing whitespace trim implementation notes in...
+- v0.18.0 (2026-09-15): add cleaned GEDCOM output with BOM stripping and trailing whitespace trim
+- v0.19.0 (2026-10-18): sort issues by line and code, deduplicate reports, and enforce exit codes
+- v0.20.0 (2026-10-23): capture add edge-case genealogy fixture and Free Pascal regression script implementation notes in DEVLOG
 
 ## Next milestone
-- v0.18.0: add cleaned GEDCOM output with BOM stripping and trailing whitespace trim
+- v0.21.0: add edge-case genealogy fixture and Free Pascal regression script

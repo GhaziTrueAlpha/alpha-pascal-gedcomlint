@@ -27,3 +27,6 @@
 ## v0.17.0 — 2025-01-14
 - tighten add cleaned GEDCOM output with BOM stripping and trailing whitespace trim implementation notes in...
 
+## v0.20.0 — 2026-10-23
+- capture add edge-case genealogy fixture and Free Pascal regression script implementation notes in DEVLOG
+
