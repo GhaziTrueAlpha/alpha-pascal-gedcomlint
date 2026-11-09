@@ -1,0 +1,41 @@
+0 HEAD
+1 SOUR Edge
+0 @I1@ INDI
+1 NAME Young /Parent/
+1 SEX F
+1 BIRT
+2 DATE 1920
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Child /Parent/
+1 SEX F
+1 BIRT
+2 DATE 1930
+1 FAMC @F1@
+1 FAMS @F1@
+0 @F1@ FAM
+1 WIFE @I1@
+1 CHIL @I2@
+0 @I3@ INDI
+1 NAME Old /Parent/
+1 BIRT
+2 DATE ABT 1900
+1 DEAT
+2 DATE BEF 1990
+2 DATE Sometime in spring
+1 FAMS @F9@
+0 @I2@ INDI
+1 NAME Duplicate /Id/
+1 BIRT
+2 DATE UNKNOWN
+0 @F2@ FAM
+0 @I4@ INDI
+1 NAME Level /Jump/
+1 BIRT
+2 DATE 1 JAN 1950
+3 PLAC Somewhere
+0 @I5@ INDI
+1 NAME Bad /Date/
+1 BIRT
+3 DATE Sometime in spring
+0 TRLR
