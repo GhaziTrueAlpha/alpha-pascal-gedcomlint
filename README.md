@@ -1,18 +1,36 @@
 # GEDCOM Integrity Linter
 
-> Genealogists inherit GEDCOM 5.5.1 files from desktop apps and discover broken family links, impossible parent ages, or malformed dates only after import. This Free Pascal CLI tokenizes GEDCOM lines, validates cross-references and reciprocal family links, checks lifecycle chronology with date ranges, and writes a CSV issue register plus a BOM-free, whitespace-trimmed clean copy.
+Genealogists inherit GEDCOM 5.5.1 files from desktop apps and discover broken family links, impossible parent ages, or malformed dates only after import. This Free Pascal CLI tokenizes GEDCOM lines, validates cross-references and reciprocal family links, checks lifecycle chronology with date ranges, and writes a CSV issue register plus a BOM-free, whitespace-trimmed clean copy.
 
-**Stack:** Pascal
+**Stack:** Pascal  
+**Edition:** Public  
+**Maintainer:** Alpha Insiders
 
-**Status:** v0.20.0 development checkpoint (2026-10-23)
+## Features
+- Tolerant GEDCOM tokenizer checking level continuity, tags, record ids, and duplicate xrefs
+- Family link integrity including orphan xrefs, wrong record types, asymmetric back-references, and duplicate links
+- Date-range chronology checks for death before birth, marriage before birth, child after parent death, and parent age
+- CSV issue export and normalized GEDCOM output with UTF-8 BOM stripping and trailing whitespace cleanup
 
-## Recent checkpoints
-- v0.15.0 (2024-12-28): write quoted CSV issue register with record-type counts and reporter header
-- v0.16.0 (2025-01-03): expand add cleaned GEDCOM output with BOM stripping and trailing whitespace trim implementation notes in...
-- v0.17.0 (2025-01-14): tighten add cleaned GEDCOM output with BOM stripping and trailing whitespace trim implementation notes in...
-- v0.18.0 (2026-09-15): add cleaned GEDCOM output with BOM stripping and trailing whitespace trim
-- v0.19.0 (2026-10-18): sort issues by line and code, deduplicate reports, and enforce exit codes
-- v0.20.0 (2026-10-23): capture add edge-case genealogy fixture and Free Pascal regression script implementation notes in DEVLOG
+## Quick start
+```bash
+Compile with fpc -Mobjfpc -O2 -FU build -FE build -o build/gedcomlint src/gedcomlint.pas, then run ./gedcomlint samples/family.ged --csv issues.csv --clean clean.ged.
+```
 
-## Next milestone
-- v0.21.0: add edge-case genealogy fixture and Free Pascal regression script
+## Project layout
+- `CHANGELOG.md`
+- `LICENSE`
+- `README.md`
+- `VERSION`
+- `docs/DEVLOG.md`
+- `samples/edge.ged`
+- `samples/family.ged`
+- `samples/valid.ged`
+- `src/gedcomlint.pas`
+- `tests/check.sh`
+
+## Versioning
+This repository follows a versioned commit timeline: each commit in the history records a concrete milestone, starting from 0.1.0 up to v1.0.0. See `CHANGELOG.md` for the full release timeline.
+
+## License
+MIT © 2026 Alpha Insiders

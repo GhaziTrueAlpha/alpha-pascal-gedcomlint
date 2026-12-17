@@ -27,8 +27,9 @@ cat samples/valid.ged >> "$BUILD/bom.ged"
 grep -q '^summary: errors=0 warnings=0 issues=0$' "$BUILD/bom.txt"
 if head -c 3 "$BUILD/bom-clean.ged" | od -An -tx1 | grep -qi 'ef bb bf'; then exit 1; fi
 if "$BUILD/gedcomlint" samples/edge.ged > "$BUILD/edge.txt"; then exit 1; fi
-grep -q '^summary: errors=5 warnings=2 issues=7$' "$BUILD/edge.txt"
-for code in DUP_XREF BAD_DATE ORPHAN_LINK ASYMMETRIC_LINK FAM_NO_SPOUSE LEVEL_JUMP PARENT_TOO_YOUNG; do
+grep -q '^summary: errors=5 warnings=3 issues=8$' "$BUILD/edge.txt"
+for code in DUP_XREF DUP_LINK BAD_DATE ORPHAN_LINK ASYMMETRIC_LINK FAM_NO_SPOUSE LEVEL_JUMP PARENT_TOO_YOUNG; do
   grep -q " $code " "$BUILD/edge.txt"
 done
-echo "gedcomlint checks passed"
+[ "$(grep -c '^WARNING DUP_LINK ' "$BUILD/edge.txt")" -eq 1 ]
+echo "gedcomlint 1.0 checks passed"

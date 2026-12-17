@@ -170,6 +170,15 @@ begin
       begin Result := True; Exit; end;
 end;
 
+function HasEarlierLink(RecLine, BeforeLine: Integer; const Tag, Ref: string): Boolean;
+var N: Integer;
+begin
+  Result := False;
+  for N := RecLine + 1 to BeforeLine - 1 do
+    if (Lines[N].Level = 1) and (Lines[N].Tag = Tag) and (FirstRef(Lines[N].Value) = Ref) then
+      begin Result := True; Exit; end;
+end;
+
 function FamilyMemberIdx(FamIdx: Integer; const Tag: string): Integer;
 var N, Last: Integer; Ref: string;
 begin
@@ -295,6 +304,8 @@ begin
         begin
           Tag := Lines[N].Tag;
           Ref := FirstRef(Lines[N].Value);
+          if HasEarlierLink(Recs[R].RecordLine, N, Tag, Ref) then
+            AddIssue('WARNING', 'DUP_LINK', Tag + ' ' + Ref + ' is listed more than once', Recs[R].Xref, Lines[N].LineNo);
           if not LooksLikeXref(Ref) then
             AddIssue('ERROR', 'BAD_REF', Tag + ' has malformed family reference', Recs[R].Xref, Lines[N].LineNo)
           else
@@ -323,6 +334,8 @@ begin
         begin
           Tag := Lines[N].Tag;
           Ref := FirstRef(Lines[N].Value);
+          if HasEarlierLink(Recs[R].RecordLine, N, Tag, Ref) then
+            AddIssue('WARNING', 'DUP_LINK', Tag + ' ' + Ref + ' is listed more than once', Recs[R].Xref, Lines[N].LineNo);
           if Tag = 'HUSB' then Inc(HusbCount);
           if Tag = 'WIFE' then Inc(WifeCount);
           if not LooksLikeXref(Ref) then
@@ -580,7 +593,7 @@ begin
     for K := 0 to High(Recs) do
       if Recs[K].RecType = 'INDI' then Inc(IndiCount)
       else if Recs[K].RecType = 'FAM' then Inc(FamCount);
-    Writeln(Format('gedcomlint 0.9.1 lines=%d records=%d individuals=%d families=%d',
+    Writeln(Format('gedcomlint 1.0 lines=%d records=%d individuals=%d families=%d',
       [Length(Lines), Length(Recs), IndiCount, FamCount]));
     for I := 0 to IssueCount - 1 do
     begin
